@@ -1,5 +1,7 @@
 # LLM-Powered Data Quality Monitoring
 
+[![tests](https://github.com/jaiminbabariya7/llm-data-quality-monitoring/actions/workflows/tests.yml/badge.svg)](https://github.com/jaiminbabariya7/llm-data-quality-monitoring/actions/workflows/tests.yml)
+
 An LLM-powered data quality monitoring system that profiles **BigQuery** tables, detects **statistical anomalies**, and uses an **OpenAI** model (`gpt-4o-mini` by default, configurable via `LLM_MODEL`) to generate plain-English explanations of the issues it finds - served through a **FastAPI** API and orchestrated by **Apache Airflow**.
 
 > Built on synthetic / sample data for portfolio demonstration. No real company or customer data.
@@ -13,12 +15,7 @@ pip install -r requirements.txt
 python demo.py
 ```
 
-```
-[CRITICAL] null_rate    email: 33.4% null — critical threshold 20%
-[LOW     ] iqr_outlier  amount: values outside IQR fence [3556.27, 6406.82] — possible outliers
-[HIGH    ] mean_drift   amount: mean moved from 49.64 to 4988.62 (+1048.8 baseline standard deviations)
-[CRITICAL] volume_drift 2026-01-08: 500 rows is 50% below the previous 7-day average 1,000
-```
+![Demo output listing four detected anomalies and a rule-based summary](docs/images/demo.png)
 
 Set `OPENAI_API_KEY` to have the model explain the findings; without it, a rule-based summary is printed.
 
@@ -112,6 +109,22 @@ Example request:
 curl -X POST localhost:8000/monitor -H "Content-Type: application/json" \
   -d '{"project_id": "my-project", "dataset": "ecommerce", "table": "orders"}'
 ```
+
+## Screenshots
+
+These come from local runs on the synthetic demo data, with an in-memory stand-in for BigQuery and no OpenAI key, so the explanation shown is the rule-based one.
+
+**API docs** (`/docs`)
+
+![FastAPI docs page listing the health, monitor and reports endpoints](docs/images/api-docs.png)
+
+**Response from `POST /monitor`**
+
+![JSON response with four anomalies, two of them critical](docs/images/monitor-response.png)
+
+**Test run**
+
+![33 tests passing](docs/images/tests.png)
 
 ## Design notes
 
