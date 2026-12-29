@@ -1,10 +1,11 @@
 """FastAPI application for the LLM-Powered Data Quality Monitor."""
 from __future__ import annotations
-import logging, os
-from fastapi import FastAPI, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
+import logging
+from typing import Annotated
 
-from .schemas import MonitorRequest, MonitorResponse, AnomalyDetail, HealthResponse
+from fastapi import FastAPI, HTTPException, Path, Query
+
+from .schemas import MonitorRequest, MonitorResponse, AnomalyDetail, HealthResponse, IDENTIFIER
 from src.bigquery_connector import BigQueryConnector
 from src.data_profiler import DataProfiler, load_profile, save_profile
 from src.anomaly_detector import AnomalyDetector
@@ -20,8 +21,8 @@ app = FastAPI(
     version="1.0.0",
 )
 
-app.add_middleware(CORSMiddleware, allow_origins=["*"],
-                   allow_methods=["*"], allow_headers=["*"])
+# BigQuery identifiers cannot be bound as query parameters, so validate them.
+Identifier = Annotated[str, Path(pattern=IDENTIFIER)]
 
 
 @app.get("/health", response_model=HealthResponse)
@@ -72,23 +73,17 @@ def run_monitor(req: MonitorRequest):
             alert_channels=alert_results,
             profiled_at=profile.profiled_at,
         )
-    except Exception as e:
+    except Exception:
         logger.exception("Monitor run failed for %s.%s", req.dataset, req.table)
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="Quality check failed; see server logs")
 
 
 @app.get("/reports/{dataset}/{table}")
-def get_report(dataset: str, table: str, limit: int = 10):
+def get_report(dataset: Identifier, table: Identifier,
+               limit: Annotated[int, Query(ge=1, le=100)] = 10):
     """Fetch the N most recent quality-check reports for a table."""
     try:
-        bq = BigQueryConnector()
-        sql = f"""
-            SELECT run_id, anomaly_count, critical_count, llm_explanation, created_at
-            FROM `{bq.project_id}.{dataset}.dq_audit_log`
-            WHERE dataset = '{dataset}' AND table_name = '{table}'
-            ORDER BY created_at DESC LIMIT {limit}
-        """
-        df = bq.query_df(sql)
-        return df.to_dict(orient="records")
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        return BigQueryConnector().get_reports(dataset, table, limit).to_dict(orient="records")
+    except Exception:
+        logger.exception("Report lookup failed for %s.%s", dataset, table)
+        raise HTTPException(status_code=500, detail="Report lookup failed; see server logs")

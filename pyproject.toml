@@ -6,7 +6,7 @@ name = "llm-data-quality-monitoring"
 version="1.0.0"
 description = "BigQuery data quality monitoring: statistical anomaly detection with LLM explanations and a rule-based fallback"
 readme="README.md"
-license={text="MIT"}
+license={text="GPL-3.0-only"}
 requires-python=">=3.10"
 authors=[{name="Jaimin Babariya",email="jaiminbabariya7@gmail.com"}]
 keywords = ["data-quality", "bigquery", "anomaly-detection", "llm", "fastapi", "airflow"]

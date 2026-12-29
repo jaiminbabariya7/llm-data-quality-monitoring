@@ -1,16 +1,19 @@
 """Pydantic request/response schemas for the FastAPI application."""
 from __future__ import annotations
-from typing import Any
 from pydantic import BaseModel, Field
 
 
+# Letters, digits and underscores only: these names are placed inside SQL.
+IDENTIFIER = r"^[A-Za-z_][A-Za-z0-9_]*$"
+
+
 class MonitorRequest(BaseModel):
-    project_id: str = Field(..., description="GCP project ID")
-    dataset: str    = Field(..., description="BigQuery dataset name")
-    table: str      = Field(..., description="Table to monitor")
+    project_id: str = Field(..., pattern=r"^[a-z][a-z0-9-]{4,28}[a-z0-9]$", description="GCP project ID")
+    dataset: str    = Field(..., pattern=IDENTIFIER, description="BigQuery dataset name")
+    table: str      = Field(..., pattern=IDENTIFIER, description="Table to monitor")
     lookback_days: int = Field(7, ge=1, le=90, description="Days of history for drift checks")
     null_rate_threshold: float = Field(0.05, ge=0.0, le=1.0, description="Null rate that triggers a warning")
-    date_column: str = Field("created_at", description="Date/timestamp column for daily row counts")
+    date_column: str = Field("created_at", pattern=IDENTIFIER, description="Date/timestamp column for daily row counts")
 
 
 class AnomalyDetail(BaseModel):

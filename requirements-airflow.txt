@@ -1,0 +1,3 @@
+# Only needed to run the DAG outside Docker
+-r requirements.txt
+apache-airflow[google]>=2.8,<3

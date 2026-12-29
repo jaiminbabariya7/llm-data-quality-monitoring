@@ -7,7 +7,7 @@ remediation steps for the data engineering team.
 """
 from __future__ import annotations
 import logging, os
-from .anomaly_detector import AnomalyReport, Anomaly
+from .anomaly_detector import AnomalyReport
 
 logger = logging.getLogger(__name__)
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
@@ -16,7 +16,7 @@ MODEL = os.getenv("LLM_MODEL", "gpt-4o-mini")
 
 def _build_prompt(report: AnomalyReport) -> str:
     lines = [
-        f"You are a senior data engineer reviewing automated data quality alerts.",
+        "You are a senior data engineer reviewing automated data quality alerts.",
         f"Table: {report.dataset}.{report.table}  |  Run ID: {report.run_id}",
         f"Anomalies detected ({len(report.anomalies)}):",
     ]
@@ -30,8 +30,7 @@ def _build_prompt(report: AnomalyReport) -> str:
         "3. Specific, actionable remediation steps the team should take.",
         "Keep the response focused and practical — no more than 200 words.",
     ]
-    return "
-".join(lines)
+    return "\n".join(lines)
 
 
 def explain_with_openai(report: AnomalyReport) -> str:
@@ -80,8 +79,7 @@ def _rule_based_fallback(report: AnomalyReport) -> str:
               "1. Review the upstream pipeline that populates this table.",
               "2. Check for ETL job failures in the last 24 hours.",
               "3. Verify schema changes are reflected in downstream models."]
-    return "
-".join(lines)
+    return "\n".join(lines)
 
 
 class LLMExplainer:

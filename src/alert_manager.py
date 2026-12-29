@@ -53,8 +53,7 @@ class AlertManager:
                 {"type": "header", "text": {"type": "plain_text",
                     "text": f"{emoji} DQ Alert: {report.dataset}.{report.table}"}},
                 {"type": "section", "text": {"type": "mrkdwn",
-                    "text": f"*Run ID:* {report.run_id}
-*Anomalies:* {len(report.anomalies)} "
+                    "text": f"*Run ID:* {report.run_id}\n*Anomalies:* {len(report.anomalies)} "
                             f"({report.critical_count} critical)"}},
                 {"type": "section", "text": {"type": "mrkdwn",
                     "text": explanation[:2900]}},
@@ -74,9 +73,7 @@ class AlertManager:
     def _send_email(self, report: AnomalyReport, explanation: str) -> bool:
         subject = (f"[DQ Alert] {report.dataset}.{report.table} — "
                    f"{len(report.anomalies)} anomalies detected")
-        body = f"Run ID: {report.run_id}
-
-{explanation}"
+        body = f"Run ID: {report.run_id}\n\n{explanation}"
         msg = MIMEText(body)
         msg["Subject"], msg["From"], msg["To"] = subject, SMTP_USER, ALERT_EMAIL
         try:

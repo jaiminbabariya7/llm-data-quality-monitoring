@@ -16,10 +16,11 @@ class BigQueryConnector:
         self.client = bigquery.Client(project=project_id)
         self.project_id = project_id
 
-    def query_df(self, sql: str) -> pd.DataFrame:
-        """Execute SQL and return result as a DataFrame."""
+    def query_df(self, sql: str, params: list | None = None) -> pd.DataFrame:
+        """Execute SQL (with optional query parameters) and return a DataFrame."""
         logger.debug("Executing query: %s", sql[:120])
-        return self.client.query(sql, retry=Retry()).to_dataframe()
+        config = bigquery.QueryJobConfig(query_parameters=params or [])
+        return self.client.query(sql, job_config=config, retry=Retry()).to_dataframe()
 
     def get_table_schema(self, dataset: str, table: str) -> list[dict]:
         """Return list of {name, field_type, mode} dicts for each column."""
@@ -49,6 +50,20 @@ class BigQueryConnector:
             GROUP BY dt ORDER BY dt
         """
         return self.query_df(sql)
+
+    def get_reports(self, dataset: str, table: str, limit: int = 10) -> pd.DataFrame:
+        """Return the most recent quality-check results for a table."""
+        sql = f"""
+            SELECT run_id, anomaly_count, critical_count, llm_explanation, created_at
+            FROM `{self.project_id}.{dataset}.dq_audit_log`
+            WHERE dataset = @dataset AND `table` = @table
+            ORDER BY created_at DESC LIMIT @limit
+        """
+        return self.query_df(sql, params=[
+            bigquery.ScalarQueryParameter("dataset", "STRING", dataset),
+            bigquery.ScalarQueryParameter("table", "STRING", table),
+            bigquery.ScalarQueryParameter("limit", "INT64", limit),
+        ])
 
     def write_audit_log(self, dataset: str, records: list[dict]) -> None:
         """Append quality-check results to the dq_audit_log table."""

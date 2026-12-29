@@ -7,13 +7,12 @@ registered BigQuery tables and sends alerts on any findings.
 Schedule: Daily at 06:30 UTC (after main ETL pipelines finish).
 """
 from __future__ import annotations
-import json, logging
-from datetime import timedelta
+import logging
+from datetime import datetime, timedelta
 from airflow import DAG
 from airflow.operators.python import PythonOperator, BranchPythonOperator
 from airflow.operators.empty import EmptyOperator
 from airflow.exceptions import AirflowFailException
-from airflow.utils.dates import days_ago
 
 logger = logging.getLogger(__name__)
 
@@ -28,7 +27,7 @@ MONITORED_TABLES = [
 DEFAULT_ARGS = {
     "owner": "jaimin.babariya",
     "depends_on_past": False,
-    "start_date": days_ago(1),
+    "start_date": datetime(2026, 1, 1),
     "retries": 2,
     "retry_delay": timedelta(minutes=5),
     "email_on_failure": True,
@@ -37,7 +36,8 @@ DEFAULT_ARGS = {
 
 def _run_quality_check(dataset: str, table: str, **kwargs) -> dict:
     """Profile table, detect anomalies, and return results to XCom."""
-    import os, sys
+    import os
+    import sys
     sys.path.insert(0, "/opt/airflow")
     from src.bigquery_connector import BigQueryConnector
     from src.data_profiler import DataProfiler, load_profile, save_profile
@@ -77,7 +77,7 @@ with DAG(
     dag_id="data_quality_monitor",
     description="Daily LLM-powered data quality checks across all BigQuery tables",
     default_args=DEFAULT_ARGS,
-    schedule_interval="30 6 * * *",
+    schedule="30 6 * * *",
     catchup=False,
     max_active_runs=1,
     tags=["data-quality","llm","bigquery","monitoring"],

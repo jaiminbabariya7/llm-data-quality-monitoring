@@ -4,6 +4,24 @@ An LLM-powered data quality monitoring system that profiles **BigQuery** tables,
 
 > Built on synthetic / sample data for portfolio demonstration. No real company or customer data.
 
+## Try it in one minute
+
+No GCP project or API key needed. The demo checks a synthetic table whose latest load is broken:
+
+```bash
+pip install -r requirements.txt
+python demo.py
+```
+
+```
+[CRITICAL] null_rate    email: 33.4% null — critical threshold 20%
+[LOW     ] iqr_outlier  amount: values outside IQR fence [3556.27, 6406.82] — possible outliers
+[HIGH    ] mean_drift   amount: mean moved from 49.64 to 4988.62 (+1048.8 baseline standard deviations)
+[CRITICAL] volume_drift 2026-01-08: 500 rows is 50% below the previous 7-day average 1,000
+```
+
+Set `OPENAI_API_KEY` to have the model explain the findings; without it, a rule-based summary is printed.
+
 ## Architecture
 
 ```
@@ -18,7 +36,7 @@ anomaly_detector.py   statistical anomalies (null rates / z-score + IQR outliers
       v
 llm_explainer.py      OpenAI (rule-based fallback) -> plain-English "what changed and why it matters"
       |
-      +--> api/main.py        FastAPI service (profile / anomalies / explain / health)
+      +--> api/main.py        FastAPI service (POST /monitor, GET /reports/{dataset}/{table}, GET /health)
       |
       +--> alert_manager.py   quality alerts + human-readable summaries
       |
@@ -37,7 +55,7 @@ dags/quality_monitor_dag.py   Airflow DAG: scheduled daily quality run + alertin
 | `src/alert_manager.py` | Formats and dispatches data-quality alerts |
 | `api/main.py`, `api/schemas.py` | FastAPI service + request/response models |
 | `dags/quality_monitor_dag.py` | Airflow DAG that schedules the daily monitoring run |
-| `tests/` | 25 unit tests: profiler, profile store and every anomaly check (BigQuery mocked) |
+| `tests/` | 33 tests: profiler, profile store, every anomaly check, LLM fallback, audit log and API (BigQuery and OpenAI mocked) |
 
 ## Anomaly Checks
 
@@ -79,14 +97,33 @@ cp .env.example .env
 # Fill in GCP_PROJECT_ID, BigQuery dataset, and OPENAI_API_KEY
 
 # 4. Run the API
-uvicorn api.main:app --reload
+uvicorn api.main:app --reload --env-file .env
 
 # 5. Or run the full stack with Docker
-cd docker && docker-compose up --build
+docker compose -f docker/docker-compose.yml up --build
 
 # 6. Run tests
 pytest tests/ -v
 ```
+
+Example request:
+
+```bash
+curl -X POST localhost:8000/monitor -H "Content-Type: application/json" \
+  -d '{"project_id": "my-project", "dataset": "ecommerce", "table": "orders"}'
+```
+
+## Design notes
+
+- **The checks are deterministic; the LLM only explains.** Whether something is an anomaly never depends on a model.
+- **The LLM is optional.** If the call fails or no key is set, a rule-based summary is used, so alerts still go out.
+- **Dataset, table and column names are validated** before they are placed in SQL, because BigQuery cannot bind identifiers as parameters.
+
+## Known limitations
+
+- Column statistics use a 10% table sample, so they are estimates, and very small tables may return few rows.
+- The API has no authentication; put it behind a gateway or IAM before exposing it.
+- The `dq_audit_log` table must already exist in the monitored dataset.
 
 ## Skills Demonstrated
 
